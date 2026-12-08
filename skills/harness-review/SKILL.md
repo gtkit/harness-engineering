@@ -18,7 +18,6 @@ Use this before final delivery or before asking for human review.
 - 看到前端页面、组件、路由、store、composable、API client 或浏览器安全/性能：**REQUIRED SUB-SKILL** `$frontend-acceptance`。
 - 前后端契约、DTO、错误码、权限、数据库 schema、支付或消息状态变化：两个验收 skill 都要加载；先核对后端不变量，再核对前端契约和真实交互。
 - 纯包/库变更没有服务入口或用户流程时，走包专属 review，不强行套业务后端验收。
-- `go-harness`、`go-grpc-harness`、`laravel-harness` 默认是纯后端，任何运行行为交付都必须执行 `$backend-acceptance`；`fullstack-harness` 与 `laravel-fullstack-harness` 默认执行两个验收 skill。
 
 验收结果必须区分通过、失败、未验证和不适用。关键业务、权限、数据一致性或核心依赖未验证时，不得给 Ready 结论。
 
@@ -52,7 +51,7 @@ Use this before final delivery or before asking for human review.
    - observability
    - compatibility and migration
    - tests and verification
-5. Run available verification commands from the plan or guides.
+5. Reuse applicable verification evidence for the current changes. Run additional checks when needed for the affected behavior and within the user's authorized scope.
 6. Output:
    - Critical findings
    - Important findings

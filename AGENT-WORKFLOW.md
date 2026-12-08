@@ -4,6 +4,8 @@
 
 本文依据已读取的本地内容源与官方文档说明接入后的业务项目机制，不代表某个具体业务项目已经实际加载、触发 hook 或完成验收。文中命令均为流程示例；本次只更新图示文档及其离线 HTML，没有运行 OpenSpec、错误记录脚本、纠正任务或项目测试。
 
+首次安装 harness 时可通过 `--with-openspec` 接入 OpenSpec。未采用 OpenSpec 时，明确且已授权的代码改动可直接进行，验证范围按实际影响选择。
+
 ## A. 先固定四个时间点，再看目录
 
 **你发出提示词时，客户端通常已经准备好了项目入口规则和技能清单；提示词决定接下来选哪些技能、读取哪些正文，以及是否进入 OpenSpec。** 开始项目会话指客户端为该项目建立一次 Agent 会话 / 运行，不是单纯打开 App。
@@ -82,7 +84,7 @@ sequenceDiagram
         A->>F: 保存并回读计划 / tasks，核对当前阶段授权
     end
 
-    Note over U,O: T3：每次准备调用工具；代码实施先满足计划与授权
+    Note over U,O: T3：在当前授权内调用工具；使用计划时按约定阶段执行
     A->>R: 请求读取 / 写入 / 命令等具体工具调用
     opt 工具名与输入实际匹配 PreToolUse
         R->>H: harness 安全 hook / OpenSpec guard 核对覆盖范围
@@ -434,8 +436,8 @@ flowchart TD
     E -->|代码 / 行为 / 接口 / 数据 / 依赖 / 运行配置| I[按任务读取项目 Guide 与相关 skill<br/>读取原计划及必要错误记录：见图 3]
     I --> J{项目采用 OpenSpec<br/>且本轮未明确跳过？}
     J -->|是| K[选择或创建 change<br/>依 CLI 状态准备 artifacts：见图 4]
-    J -->|否| L[按适用项目规则准备完整方案与落盘计划<br/>不擅自安装或初始化 OpenSpec]
-    K --> M{技术前置满足<br/>且计划 / 当前阶段已获授权？}
+    J -->|否| L[按任务需要准备方案<br/>明确且已授权的代码改动可直接实施]
+    K --> M{适用前置条件满足<br/>且当前改动已获授权？}
     L --> M
     M -->|否| N([停在相应边界<br/>补齐获准文档、说明缺口或等待必要决定])
     M -->|是| O[分步实施、验证并记录实际结果<br/>工具权限与 hook 判断：见图 5、图 6]
@@ -578,13 +580,13 @@ flowchart TD
     P --> M
     O -->|否 / status 不可用| E
     N -->|是| Q[技术上达到 apply-ready<br/>继续核对完整方案与实施计划]
-    Q --> R
-    C --> R[保存并回读完整方案与逐步计划<br/>已有原计划则实际读取并核对，不重排阶段]
+    Q --> R[保存并回读完整方案与逐步计划<br/>已有原计划则实际读取并核对]
+    C --> W
     R --> S{计划完整、事实有依据<br/>且符合本轮范围？}
     S -->|否| T([仅补齐已获准的计划内容<br/>无法核实时说明缺口，不进入代码实施])
     S -->|是| U{计划与当前实施阶段<br/>满足适用审批 / 授权要求？}
     U -->|否 / 仅获准出计划| V([交付可审阅计划并停在边界])
-    U -->|是：包括已有明确授权| W[实施前实际读取最新指令、原计划<br/>全局必读规则与适用项目错误记录]
+    U -->|是：包括已有明确授权| W[实施前读取最新指令、相关计划（如有）<br/>全局必读规则与适用项目错误记录]
     W --> X([进入图 5：仅实施获准阶段])
 ```
 
@@ -592,7 +594,7 @@ flowchart TD
 
 1. 常见 artifacts 是 proposal、design、spec delta、tasks，但**生成依赖以当前 schema 的 `status` / `instructions` 返回值为准**，不硬编码为一条对所有项目都相同的文件顺序。`apply-ready` 判断对应 `applyRequires` 完成，不等于所有业务任务完成。[自动工作流正文](../openspec-auto-bootstrap/templates/repo/.agents/skills/openspec-auto/SKILL.md)
 2. 完整方案应覆盖需求来源、目标 / 非目标、现状事实、涉及文件与版本、兼容约束、风险、失败处理、回滚和验收。每步计划应有前置条件、改动、检查、可复核证据、停止条件、交付物和状态。OpenSpec artifacts 可承载这些内容，无需为同一任务制造冲突的两套计划；未覆盖项须补齐。
-3. `research → plan → implement → review` 是可选的工作流分工。显式进入这些 skills 时遵守各自边界：research 约束集需批准后进入 plan，plan 获批后才 implement。普通小改不强制完整 RPI，仍须满足适用的前置计划要求。[research](../harness-engineering/skills/harness-research/SKILL.md)、[plan](../harness-engineering/skills/harness-plan/SKILL.md)、[implement](../harness-engineering/skills/harness-implement/SKILL.md)
+3. `research → plan → implement → review` 可按任务需要选用。选择这些技能时，按约定阶段执行。明确且已授权的代码改动可直接实施。[research](../harness-engineering/skills/harness-research/SKILL.md)、[plan](../harness-engineering/skills/harness-plan/SKILL.md)、[implement](../harness-engineering/skills/harness-implement/SKILL.md)
 4. hook 的 change 名称匹配、唯一项选择或保存的当前选择只是辅助状态，不证明变更与本轮需求语义相符。Agent 仍须核对；多个候选不明确时必须询问。CLI 命令失败、JSON 状态不可读或 artifact 卡住时，不得把它们写成已就绪。
 5. 用户明确跳过 OpenSpec 是流程选择，不会自动修改 hook 配置或解除运行端权限。若现有 guard 仍拒绝工具调用，保留原因并报告冲突，不更换命令写法绕过。
 6. 未装组件不等于应立刻安装。只有得到对应初始化 / 安装授权，才执行安装流程；全局工具、用户级配置与覆盖既有文件仍按适用规则判断。
@@ -736,10 +738,12 @@ sequenceDiagram
             A->>A: 不自行安装；保留计划、权限与验收要求
         end
 
-        A->>F: 保存并回读完整方案与逐步计划
-        alt 计划不完整 / 仅获准规划 / 当前阶段未获授权
+        opt 采用 OpenSpec 或约定先审方案
+            A->>F: 保存并回读相应方案与逐步计划
+        end
+        alt 适用计划尚未就绪 / 仅获准规划 / 当前阶段未获授权
             A-->>U: 交付可审阅内容与具体缺口，停在授权边界
-        else 计划及当前阶段已获授权
+        else 当前改动已获授权
             loop 当前阶段获准步骤；失败或范围变化可提前停止
                 A->>R: 请求本步具体工具调用
                 opt 对应 PreToolUse 已匹配并实际执行

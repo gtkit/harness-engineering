@@ -1,0 +1,56 @@
+{
+  "engine_sha256": "4c28a7de12278555891bfa9c78ec94f88d75510793086ae34f7635d222f4e069",
+  "python": "3.15.2",
+  "platform": "darwin",
+  "fault": "kernel RLIMIT_FSIZE and directory replacement conflict",
+  "fixtures": [
+    "template snapshot",
+    "backup destination"
+  ],
+  "cases": [
+    {
+      "operation": "atomic",
+      "limit_bytes": 1024,
+      "error": "OSError",
+      "errno": 27,
+      "case": "atomic_write_efbig",
+      "original_preserved": true,
+      "temporary_files": [
+        ".agent-update-3ssro1bd"
+      ],
+      "passed": false
+    },
+    {
+      "operation": "update",
+      "limit_bytes": 32768,
+      "error": "OSError",
+      "errno": 27,
+      "case": "update_rollback_efbig",
+      "originals_restored": true,
+      "temporary_files": [
+        ".harness/guides/.agent-update-zsa7gmlr"
+      ],
+      "lock_removed": true,
+      "new_directory_removed": true,
+      "valid_manifest": true,
+      "backup_preserved": true,
+      "complete_markers": 0,
+      "passed": false
+    },
+    {
+      "operation": "update",
+      "limit_bytes": 1024,
+      "error": "OSError",
+      "errno": 27,
+      "case": "backup_efbig",
+      "originals_restored": true,
+      "temporary_files": [],
+      "lock_removed": true,
+      "new_directory_removed": true,
+      "valid_manifest": false,
+      "backup_preserved": false,
+      "complete_markers": 0,
+      "passed": true
+    }
+  ]
+}

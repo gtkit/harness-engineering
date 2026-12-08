@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # ============================================================
-# 一条命令完成新项目初始化：harness 规则 + openspec-auto 工作流（macOS / Linux）
+# 初始化 harness 规则，可接入 openspec-auto 工作流（macOS / Linux）
 #
 # 由 install.sh 生成的包装命令（go-harness / go-pkg-harness / ...）调用本脚本，
 # 也可以直接执行：
@@ -13,7 +13,8 @@ set -euo pipefail
 #   [project-dir]  目标项目目录，缺省为当前目录；不存在则创建
 #
 # 选项：
-#   --no-openspec          只装 harness，不接 openspec-auto
+#   --with-openspec        首次安装时接入 openspec-auto（默认只装 harness）
+#   --no-openspec          只安装或更新 harness
 #   --force                仅首次安装的旧式强刷参数；已有安装拒绝此参数。强制刷新 CLAUDE.md / AGENTS.md / skills / rules / 运行脚本与 guides，
 #                          并把 --force 传给 openspec-auto install
 #   --force-project-files  仅首次安装；只强制刷新 CLAUDE.md / AGENTS.md / skills / rules / 运行脚本
@@ -35,7 +36,7 @@ ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 usage() {
     local d
     echo "安全更新: ${HARNESS_CMD_NAME:-harness-init.sh <harness>} update [project-dir] [--no-openspec] [--dry-run]"
-    echo "首次安装: ${HARNESS_CMD_NAME:-harness-init.sh <harness>} [project-dir] [--no-openspec] [--force] [--force-project-files] [--force-guides] [-- <openspec-auto install 额外参数>]"
+    echo "首次安装: ${HARNESS_CMD_NAME:-harness-init.sh <harness>} [project-dir] [--with-openspec | --no-openspec] [--force] [--force-project-files] [--force-guides] [-- <openspec-auto install 额外参数>]"
     if [ -z "${HARNESS_CMD_NAME:-}" ]; then
         echo ""
         echo "可用 harness："
@@ -44,7 +45,7 @@ usage() {
         done
     fi
     echo ""
-    echo "go-grpc-harness 的全新项目可先用 go-grpc-harness/scaffold.sh 生成骨架，再用本命令接 openspec-auto。"
+    echo "go-grpc-harness 的全新项目可先用 go-grpc-harness/scaffold.sh 生成骨架，再按需接入 openspec-auto。"
     exit "${1:-1}"
 }
 
@@ -84,13 +85,15 @@ if [ "${1:-}" = update ]; then
 fi
 
 PROJECT_DIR=""
-WITH_OPENSPEC=1
+# Existing projects continue to update any installed OpenSpec unless explicitly skipped.
+WITH_OPENSPEC=auto
 FORCE_PROJECT_FILES=0
 FORCE_GUIDES=0
 OPENSPEC_ARGS=()
 
 while [ "$#" -gt 0 ]; do
     case "$1" in
+        --with-openspec) WITH_OPENSPEC=1 ;;
         --no-openspec) WITH_OPENSPEC=0 ;;
         --force) FORCE_PROJECT_FILES=1; FORCE_GUIDES=1 ;;
         --force-project-files) FORCE_PROJECT_FILES=1 ;;
@@ -103,6 +106,9 @@ while [ "$#" -gt 0 ]; do
         --)
             shift
             OPENSPEC_ARGS=("$@")
+            if [ "${WITH_OPENSPEC}" = auto ] && [ "$#" -gt 0 ]; then
+                WITH_OPENSPEC=1
+            fi
             break
             ;;
         -*) echo "✗ 未知选项: $1"; usage ;;
@@ -170,7 +176,7 @@ elif command -v openspec-auto >/dev/null 2>&1; then
     RUNNER_NOTE="PATH 上的 openspec-auto，版本 $("${RUNNER[0]}" version 2>/dev/null || echo unknown)"
 fi
 if [ "${#RUNNER[@]}" -eq 0 ]; then
-    echo "✗ harness 已装好，但找不到 openspec-auto。任选一种后重跑，或加 --no-openspec："
+    echo "✗ harness 已装好，但找不到 openspec-auto。准备好 openspec-auto 后，可单独在项目中运行 openspec-auto install："
     echo "    git clone git@github.com:gtkit/openspec-auto-bootstrap.git $(cd "${ROOT_DIR}/.." && pwd)/openspec-auto-bootstrap"
     echo "    export OPENSPEC_AUTO_BIN=/path/to/openspec-auto"
     echo "    export OPENSPEC_AUTO_BOOTSTRAP_DIR=/path/to/openspec-auto-bootstrap"

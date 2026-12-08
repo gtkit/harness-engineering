@@ -23,7 +23,7 @@
 | **laravel-fullstack-harness** | Laravel 后端 + Vue 前端（`backend/` + `frontend/` 同仓库） | `laravel-fullstack-harness/` |
 | **openresty-harness** | OpenResty / ngx_lua 项目（Nginx 内 Lua 接口服务、网关、WAF、签名与限流脚本） | `openresty-harness/` |
 
-十套互相独立，按项目类型选用一套即可。后端 harness 在运行行为交付前必须加载 `$backend-acceptance`；前端 harness 必须加载 `$frontend-acceptance`；全栈 harness 两者都要加载。
+十套互相独立，按项目类型选用一套即可。运行行为验收按实际影响选用 `$backend-acceptance` 或 `$frontend-acceptance`，前后端契约等跨栈改动同时使用两者。
 
 构建、lint、类型检查和单元测试属于开发验证，不能替代交付验收。需求来源、关键业务不变量、权限、事务/幂等、并发、真实 API 或核心依赖未验证时，验收结论必须是“不准入”。统一规则见 `shared/guides/common/acceptance-gates.md`；两套 MCP 包使用各自的 `guides/acceptance-gates.md`，按实际语言、传输和分发范围验收，检查权限以用户指令为准。
 
@@ -47,7 +47,7 @@ harness-engineering/
 ├── README.md                ← 你正在读的文件
 ├── install.sh               ← 往 ~/go/bin 写包装命令：十个 harness 名 + harness-refresh
 ├── scripts/
-│   ├── harness-init.sh      ← harness 命令的实际逻辑：git init → setup.sh → openspec-auto install
+│   ├── harness-init.sh      ← 初始化 harness，可按需接入 openspec-auto
 │   ├── harness-refresh.sh   ← 批量查看 / 刷新清单里所有项目
 │   ├── hooks/session_start.py ← SessionStart hook：注入未关闭的错误记忆与模板落后提示
 │   ├── hooks/pre_tool_use.py  ← PreToolUse hook：破坏性命令执行前直接拒绝
@@ -255,7 +255,7 @@ HARNESS_BIN_DIR=~/.local/bin bash install.sh   # 换目录
 
 目标目录下会多出 `go-harness`、`go-grpc-harness`、`go-mcp-harness`、`ts-mcp-harness`、`fullstack-harness`、`frontend-harness`、`go-pkg-harness`、`laravel-harness`、`laravel-fullstack-harness`、`openresty-harness` 十个命令。它们是几行长的包装脚本，直接 `exec` 本仓库的 `scripts/harness-init.sh`：改了仓库里的 guides / 规则 / 安装脚本立即生效，不需要重装；仓库换了位置重跑一次 `install.sh` 即可。首次安装使用 Bash；安全更新还需要 Python 3.10+ 和 Git（三方合并使用 `git merge-file`）。
 
-不装命令也可以直接跑各目录下的 `setup.sh`，效果与命令加 `--no-openspec` 一致：
+也可以直接运行各目录下的 `setup.sh` 安装 harness：
 
 ```bash
 bash ~/tools/harness-engineering/go-harness/setup.sh
@@ -269,23 +269,23 @@ bash ~/tools/harness-engineering/go-harness/setup.sh
 
 ```bash
 cd ~/code/your-backend-project
-go-harness                          # 装 go-harness 规则 + openspec-auto 工作流
+go-harness                          # 安装 go-harness 规则
 go-harness ~/code/new-project       # 指定目录
-go-harness --no-openspec            # 只装 harness
+go-harness --with-openspec          # 首次安装时接入 openspec-auto 工作流
 go-harness update ~/code/your-project  # 安全更新 harness，以及已经安装的 openspec-auto
 go-harness update --dry-run          # 只预览，不写项目、不创建备份
 go-harness update --no-openspec      # 只更新已有 harness
-go-harness -- --skip-codex-user-config   # -- 之后的参数原样传给 openspec-auto install
+go-harness --with-openspec -- --skip-codex-user-config
 go-harness --version                # 打印本仓库当前 commit / tag
 ```
 
-首次安装命令会做五件事：
+首次安装命令默认执行前四步。需要 OpenSpec 的项目可显式接入。
 
 1. 目标目录不是 git 仓库就 `git init`（忽略规则要写进 `.git/info/exclude`）
 2. 清理旧版本装过的全局 skill（`~/.claude/skills/<harness>/`、`~/.agents/skills/<harness>/`、`~/.codex/skills/<harness>/`）：入口文件本来就自动加载，那个只说"去读 CLAUDE.md"的全局 skill 只在每个项目的 skill 列表里占位，现已不再安装
 3. **项目文件** 安装到项目目录：`CLAUDE.md`、`AGENTS.md`、`.harness/`（guides、error-journal、运行脚本、SessionStart 与 PreToolUse 两个 hook）、六个工作流 skill（`.claude/skills/harness-*/` 与 `.agents/skills/harness-*/`）、Claude Code 的路径限定规则 `.claude/rules/harness-*.md`
 4. **忽略规则** 自动创建/补齐：通用产物（`.idea/`、`.vscode/`、`.DS_Store`、`*.log`、`*.out`，以及应用型 harness 的 `.env`）写进 `.gitignore`；本地工具与 Agent 运行产物（整个 `.harness/`、`CLAUDE.md`、`AGENTS.md`、`.claude/`、`.codex/`、`.agents/`、`openspec/`、`.openspec-auto/`、计划文件等）写进 `.git/info/exclude`（仅本地、不进版本库，避免忽略规则本身泄露 AI 工具链）
-5. 运行 `openspec-auto install`，接入自动 OpenSpec 工作流（hooks、skill、`CLAUDE.md` / `AGENTS.md` 里的托管块）
+5. 指定 `--with-openspec` 时运行 `openspec-auto install`，接入 hooks、skill 和入口文件中的托管块。兼容写法 `-- <安装参数>` 也会启用接入。
 
 ### 安全更新已有项目
 
@@ -327,7 +327,7 @@ harness 这一侧已经做了配合：日常重跑比对入口文件是否为本
 2. openspec-auto-bootstrap 的仓库目录：`$OPENSPEC_AUTO_BOOTSTRAP_DIR`，缺省为本仓库同级的 `../openspec-auto-bootstrap`，直接调用它的 `install.sh`
 3. PATH 上的 `openspec-auto`（通常在 `~/go/bin`，由它仓库里的 `install-cli.sh` 生成，同样是指向仓库的包装脚本）
 
-openspec-auto 与本仓库一样通过包装命令运行本地源脚本，三条路都是直接运行仓库里的脚本：它的模板或脚本更新后不需要重装，下次运行就是新版。三处都没有时 harness 部分已经装好，命令以非零退出并提示 clone 地址（或加 `--no-openspec`）。
+openspec-auto 通过包装命令运行本地源脚本。显式接入时如果找不到 openspec-auto，harness 会完成自身安装并报告缺少的组件。准备好 openspec-auto 后，可在项目中运行 `openspec-auto install` 接入。
 
 其中：
 
@@ -348,7 +348,7 @@ openspec-auto 与本仓库一样通过包装命令运行本地源脚本，三条
 # 进入你的 Go 项目根目录
 cd ~/code/your-backend-project
 
-# 装规则并接 openspec-auto；只装规则用 bash ~/tools/harness-engineering/go-harness/setup.sh
+# 安装 harness 规则
 go-harness
 ```
 
@@ -419,7 +419,7 @@ your-backend-project/
 # 进入你的全栈项目根目录
 cd ~/code/your-fullstack-project
 
-# 装规则并接 openspec-auto；只装规则用 bash ~/tools/harness-engineering/fullstack-harness/setup.sh
+# 安装 harness 规则
 fullstack-harness
 ```
 
@@ -491,7 +491,7 @@ your-fullstack-project/
 # 进入你的 Go 包项目根目录
 cd ~/code/your-go-package
 
-# 装规则并接 openspec-auto；只装规则用 bash ~/tools/harness-engineering/go-pkg-harness/setup.sh
+# 安装 harness 规则
 go-pkg-harness
 ```
 
@@ -568,7 +568,7 @@ your-go-package/
 # 进入你的 Laravel 项目根目录
 cd ~/code/your-laravel-project
 
-# 装规则并接 openspec-auto；只装规则用 bash ~/tools/harness-engineering/laravel-harness/setup.sh
+# 安装 harness 规则
 laravel-harness
 ```
 
@@ -630,7 +630,7 @@ your-laravel-project/
 # 进入你的 Laravel 全栈项目根目录
 cd ~/code/your-laravel-fullstack-project
 
-# 装规则并接 openspec-auto；只装规则用 bash ~/tools/harness-engineering/laravel-fullstack-harness/setup.sh
+# 安装 harness 规则
 laravel-fullstack-harness
 ```
 
@@ -697,7 +697,7 @@ your-laravel-fullstack-project/
 # 进入你的 gRPC 项目根目录
 cd ~/code/your-grpc-service
 
-# 装规则并接 openspec-auto；只装规则用 bash ~/tools/harness-engineering/go-grpc-harness/setup.sh
+# 安装 harness 规则
 go-grpc-harness
 ```
 
@@ -782,11 +782,8 @@ your-grpc-service/
 # 进入你的 OpenResty 项目根目录（通常包含 conf/nginx.conf 与 lua/）
 cd ~/code/your-openresty-project
 
-# 装规则并接 openspec-auto；只装规则用 bash ~/tools/harness-engineering/openresty-harness/setup.sh
+# 安装 harness 规则
 openresty-harness
-
-# 小步维护为主、暂时用不上变更提案流程时：
-openresty-harness --no-openspec
 ```
 
 安装完成后你的项目会多出：
@@ -1199,7 +1196,7 @@ $env:HARNESS_SOURCE_DIR = "C:\path\to\harness-engineering"
 ### 在新项目中使用
 
 ```bash
-go-harness ~/code/new-project             # Go 后端 + openspec-auto
+go-harness ~/code/new-project             # Go 后端
 go-mcp-harness ~/code/mcp-project --no-openspec  # Go MCP，可用 npm 分发
 ts-mcp-harness ~/code/ts-mcp-project --no-openspec  # TypeScript MCP，不使用 Go
 go-grpc-harness ~/code/new-grpc-service   # Go gRPC 微服务（全新项目可先用 go-grpc-harness/scaffold.sh 生成骨架）
@@ -1210,7 +1207,7 @@ laravel-harness ~/code/new-laravel        # Laravel
 laravel-fullstack-harness ~/code/new-lf   # Laravel + Vue 全栈
 ```
 
-不传目录就装到当前目录。只装 harness 加 `--no-openspec`，或直接跑对应目录的 `setup.sh`。命令直接运行仓库里的脚本，仓库改了什么，下次运行就是什么。
+不传目录时使用当前目录。首次安装默认只装 harness，指定 `--with-openspec` 可同时接入 OpenSpec。
 
 已有项目升级规则、guides 和工作流请使用：
 
@@ -1441,4 +1438,4 @@ docker run --rm -v "$PWD:/work" -w /work mcr.microsoft.com/powershell:7.4-ubuntu
 
 运行 `python3 tests/test_go_harness_local.py` 核对本次资产映射；运行 `python3 tests/test_go_harness_local.py --integration` 使用本机已有 OpenSpec/Node/Python 在隔离临时目录生成、更新并执行工作流功能回归。不会下载工具、运行 Go 质量门禁或修改用户级配置。日志目录在输出中给出。
 
-Go 模板包含两端一致的规则、完整错误 reader、规则比较脚本、工作流回归及失败采集。配合相邻 openspec-auto-bootstrap 源提供会话工具；`--no-openspec` 仍只安装 harness。脚本验收不代表新项目已在原生客户端获信任或实际触发 hook；这两项需要各客户端自身证据。
+Go 模板包含两端一致的规则、错误记录读取脚本、规则比较脚本、工作流回归及失败采集。需要 OpenSpec 会话工具时可显式接入 openspec-auto-bootstrap。客户端的信任状态和 hook 回调以运行端证据为准。

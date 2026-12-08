@@ -28,7 +28,7 @@ assert_line_exists() {
     local file="$1"
     local line="$2"
 
-    grep -Fxq "$line" "$file" || fail "expected ${file} to contain line: ${line}"
+    grep -Fxq -- "$line" "$file" || fail "expected ${file} to contain line: ${line}"
 }
 
 assert_line_not_exists() {
@@ -352,6 +352,39 @@ done
 tmpdir="$(mktemp -d /tmp/harness-smoke-XXXXXX)"
 trap 'rm -rf "$tmpdir"' EXIT
 
+# Use a local fixture to check the OpenSpec opt-in without running its installer.
+init_home="${tmpdir}/init-home"
+bootstrap_fixture="${tmpdir}/bootstrap-fixture"
+mkdir -p "$init_home" "$bootstrap_fixture"
+cat > "${bootstrap_fixture}/install.sh" <<'EOF'
+#!/usr/bin/env bash
+set -eu
+target="${!#}"
+printf '%s\n' "$@" > "${target}/openspec-invocation.txt"
+EOF
+
+run_init() {
+    HOME="$init_home" CODEX_HOME="$init_home/.codex" OPENSPEC_AUTO_BIN= \
+        OPENSPEC_AUTO_BOOTSTRAP_DIR="$bootstrap_fixture" \
+        bash "${ROOT_DIR}/scripts/harness-init.sh" go-harness "$@" >/dev/null
+}
+
+default_project="${tmpdir}/default-project"
+run_init "$default_project"
+assert_version_file "$default_project" go-harness
+test ! -e "${default_project}/openspec-invocation.txt" || fail "default setup must not invoke OpenSpec"
+assert_file_contains "${default_project}/.codex/hooks.json" "pre_tool_use.py"
+assert_file_contains "${default_project}/.claude/settings.json" "pre_tool_use.py"
+
+opt_in_project="${tmpdir}/opt-in project"
+run_init "$opt_in_project" --with-openspec -- --skip-codex-user-config
+assert_line_exists "${opt_in_project}/openspec-invocation.txt" "$opt_in_project"
+assert_line_exists "${opt_in_project}/openspec-invocation.txt" "--skip-codex-user-config"
+
+passthrough_project="${tmpdir}/passthrough-project"
+run_init "$passthrough_project" -- --skip-codex-user-config
+assert_line_exists "${passthrough_project}/openspec-invocation.txt" "--skip-codex-user-config"
+
 go_home="${tmpdir}/go-home"
 go_project="${tmpdir}/go-project"
 mkdir -p "$go_home" "$go_project" "${go_home}/.claude/skills/go-harness" "${go_home}/.codex/skills/go-harness"
@@ -390,8 +423,8 @@ assert_installed_guides_match_source "go-harness" "${go_project}"
     assert_file_contains "${go_project}/.claude/skills/harness-doctor/SKILL.md" "Harness Doctor"
     assert_file_contains "${go_project}/CLAUDE.md" "## 分层架构（不可逾越）"
     assert_file_contains "${go_project}/AGENTS.md" "## 分层架构（不可逾越）"
-    assert_file_not_contains "${go_project}/.harness/scripts/read-error-journal.sh" "LOCAL SCRIPT"
-    assert_file_contains "${go_project}/.harness/scripts/read-error-journal.sh" "sed -n '1,240p'"
+    cmp -s "${ROOT_DIR}/scripts/error-journal/read-error-journal.sh" "${go_project}/.harness/scripts/read-error-journal.sh" ||
+        fail "force setup must restore the shipped error journal reader"
 
 # --- 迁移：旧版本把本地工具规则误写进 .gitignore，重跑 setup 应清理并迁移到 .git/info/exclude ---
 migrate_project="${tmpdir}/migrate-project"
@@ -446,8 +479,10 @@ for harness_dir in go-grpc-harness fullstack-harness frontend-harness go-pkg-har
     assert_exclude_baseline "${project_dir}/.git/info/exclude"
     assert_generated_docs_do_not_require_cleanup "${project_dir}"
     assert_no_global_skill "${home_dir}" "${harness_dir}"
-    assert_file_contains "${project_dir}/AGENTS.md" "工作流 skills（Claude Code 与 Codex 同一套）"
-    assert_file_contains "${project_dir}/AGENTS.md" '$harness-research'
+    for entry_file in AGENTS.md CLAUDE.md; do
+        cmp -s "${ROOT_DIR}/${harness_dir}/${entry_file}" "${project_dir}/${entry_file}" ||
+            fail "${harness_dir} must install the shipped ${entry_file}"
+    done
     assert_installed_guides_match_source "${harness_dir}" "${project_dir}"
     test -f "${project_dir}/.harness/scripts/read-error-journal.sh" || fail "${harness_dir} should install read-error-journal.sh"
     test -f "${project_dir}/.harness/scripts/append-error-journal.sh" || fail "${harness_dir} should install append-error-journal.sh"
@@ -507,16 +542,7 @@ assert_file_contains "${ROOT_DIR}/README.md" "### Codex 怎么用"
 assert_file_contains "${ROOT_DIR}/README.md" '$harness-research'
 assert_file_contains "${ROOT_DIR}/README.md" "docs/harness-command-workflow.md"
 assert_file_contains "${ROOT_DIR}/docs/harness-command-workflow.md" "## 命令对照"
-assert_file_contains "${ROOT_DIR}/docs/harness-command-workflow.md" "doctor -> research -> plan -> implement -> review"
-
-for harness_dir in go-harness go-grpc-harness fullstack-harness frontend-harness go-pkg-harness laravel-harness laravel-fullstack-harness openresty-harness go-mcp-harness ts-mcp-harness; do
-    assert_file_contains "${ROOT_DIR}/${harness_dir}/AGENTS.md" "## 本机容器与镜像纪律（铁律）"
-    assert_file_contains "${ROOT_DIR}/${harness_dir}/AGENTS.md" "docker images"
-    assert_file_contains "${ROOT_DIR}/${harness_dir}/AGENTS.md" "docker ps -a"
-    assert_file_contains "${ROOT_DIR}/${harness_dir}/CLAUDE.md" "## 本机容器与镜像纪律（铁律）"
-    assert_file_contains "${ROOT_DIR}/${harness_dir}/CLAUDE.md" "docker images"
-    assert_file_contains "${ROOT_DIR}/${harness_dir}/CLAUDE.md" "docker ps -a"
-done
+assert_file_contains "${ROOT_DIR}/docs/harness-command-workflow.md" "research -> plan -> implement -> review"
 
 # --- 反证测试：入口文件托管块、自愈、hook 注册、shared guides、rules、SessionStart hook、harness-refresh ---
 managed_home="${tmpdir}/managed-home"

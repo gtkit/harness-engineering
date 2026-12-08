@@ -1,0 +1,99 @@
+{
+  "engine_sha256": "2c37c54ad037465d7a887a788dc9ebac01cb6091480d0a3ed54a618209ca2bab",
+  "python": "3.15.2",
+  "platform": "darwin",
+  "fault": "kernel RLIMIT_FSIZE and directory replacement conflict",
+  "fixtures": [
+    "template snapshot",
+    "backup destination"
+  ],
+  "cases": [
+    {
+      "operation": "atomic",
+      "limit_bytes": 1024,
+      "error": "OSError",
+      "errno": 27,
+      "case": "atomic_write_efbig",
+      "original_preserved": true,
+      "temporary_files": [],
+      "passed": true
+    },
+    {
+      "operation": "update",
+      "limit_bytes": 32768,
+      "error": "OSError",
+      "errno": 27,
+      "completed_writes": [
+        {
+          "path": ".harness/VERSION",
+          "after": {
+            "sha256": "d7cc7b7227050ea7b3c8e66f05da46c4bd03a9284d8c08d885c6ff0b4485fd8f",
+            "mode": 420,
+            "size": 115
+          }
+        },
+        {
+          "path": ".harness/guides/path-acceptance-a.md",
+          "after": {
+            "sha256": "7b9a72466d3960eb2aacccfc848939453490db0678bd4725def3f789b891c919",
+            "mode": 384,
+            "size": 6
+          }
+        },
+        {
+          "path": ".harness/guides/path-acceptance-new/b.md",
+          "after": {
+            "sha256": "59134a4054b27a3fc30e1ac81d9b9168dc0561f65982151324a021fe8ce88d06",
+            "mode": 420,
+            "size": 8
+          }
+        },
+        {
+          "path": ".harness/guides/path-acceptance-new/b.md",
+          "after": null
+        },
+        {
+          "path": ".harness/guides/path-acceptance-a.md",
+          "after": {
+            "sha256": "9160d4be34c8695bd172a76c7c7966587ea5a4d991ad22c87b2b91af54aa9ebb",
+            "mode": 416,
+            "size": 7
+          }
+        },
+        {
+          "path": ".harness/VERSION",
+          "after": {
+            "sha256": "095c8390c7ecc8b433fa4b2b01e8360d348c92575d2b27b0e5cb70f0b10d1192",
+            "mode": 420,
+            "size": 53
+          }
+        }
+      ],
+      "case": "update_rollback_efbig",
+      "originals_restored": true,
+      "temporary_files": [],
+      "lock_removed": true,
+      "new_directory_removed": true,
+      "valid_manifest": true,
+      "backup_preserved": true,
+      "complete_markers": 0,
+      "passed": true
+    },
+    {
+      "operation": "update",
+      "limit_bytes": 1024,
+      "error": "OSError",
+      "errno": 27,
+      "completed_writes": [],
+      "case": "backup_efbig",
+      "originals_restored": true,
+      "temporary_files": [],
+      "lock_removed": true,
+      "new_directory_removed": true,
+      "valid_manifest": false,
+      "backup_preserved": false,
+      "complete_markers": 0,
+      "passed": true
+    }
+  ]
+}

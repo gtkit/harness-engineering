@@ -18,7 +18,7 @@ Use only after a plan is approved. Work through the plan task by task; do not st
 
 ## Project Session Contract
 
-This section applies when `.harness/guides/workflow-contract.md` and `.harness/scripts/workflow.py` are installed. A harness installed with `--no-openspec` still requires the saved approved plan, but must not invoke missing OpenSpec/session tools.
+Apply this section when the approved plan uses the OpenSpec session workflow and the project has `.harness/guides/workflow-contract.md` and `.harness/scripts/workflow.py`. For a standalone plan, follow the approved steps directly.
 
 For code tasks, follow `.harness/guides/workflow-contract.md`: use the actual runtime session ID, read the saved plan and required context through `workflow.py read`, then activate it. Use file tools for exact planned targets and `workflow.py run --check ID` for declared checks. Call `ready` only after functional evidence exists; controlled checks still need later explicit user authorization. Finish through recorded evidence, or use `checkpoint` to report incomplete work without claiming success. Do not import another session's state, handwrite passing receipts, or apply this code workflow to pure documentation requests.
 
